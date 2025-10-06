@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>⚡ VOLT - AI Fitness Coach</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.14.0/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-webgl"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = { 
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: {
+                            50: '#e0f2f1',
+                            100: '#b2dfdb',
+                            200: '#80cbc4',
+                            300: '#4db6ac',
+                            400: '#26a69a',
+                            500: '#009688',
+                            600: '#00897b',
+                            700: '#00796b',
+                            800: '#00695c',
+                            900: '#004d40'
+                        },
+                        accent: '#40E0D0'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        * { transition: all 0.3s ease; }
+        html { scroll-behavior: smooth; }
+        body { font-family: 'Poppins', sans-serif; }
+        
+        .card-hover { transition: transform 0.3s ease, box-shadow 0.3s ease; }
+        .card-hover:hover { 
+            transform: translateY(-8px); 
+            box-shadow: 0 25px 30px -10px rgba(0, 0, 0, 0.1), 0 10px 15px -5px rgba(0, 0, 0, 0.05);
+        }
+        
+        #imageInput { display: none; }
+
+        #hero {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            color: white;
+            position: relative;
+        }
+        #hero .bg-black-overlay {
+            background: linear-gradient(45deg, rgba(0,0,0,0.6), rgba(0,0,0,0.8));
+            background-size: 400% 400%;
+            animation: gradient-pan 15s ease infinite;
+        }
+        
+        @keyframes gradient-pan {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .hero-title {
+            font-size: 4rem;
+            font-weight: 900;
+            letter-spacing: -0.02em;
+            background: linear-gradient(135deg, #ffffff 0%, #e0f2f1 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .hero-title i {
+            animation: zap-pulse 2.5s infinite;
+        }
+
+        @keyframes zap-pulse {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.1); opacity: 0.8; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        
+        @media (min-width: 768px) {
+            .hero-title { font-size: 6rem; }
+        }
+        
+        .section-card {
+            background: white;
+            border-radius: 1.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            border: 1px solid rgba(0, 0, 0, 0.05);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .dark .section-card {
+            background: #1f2937;
+            border-color: rgba(255, 255, 255, 0.1);
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #40e0d0 0%, #009688 50%, #40e0d0 100%);
+            background-size: 250% auto;
+            color: white;
+            font-weight: 600;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.75rem;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 4px 14px 0 rgba(64, 224, 208, 0.3);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .btn-primary:hover:not(:disabled) {
+            background-position: right center;
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px 0 rgba(64, 224, 208, 0.45);
+        }
+        .btn-primary i {
+            transition: transform 0.3s ease;
+        }
+        .btn-primary:hover:not(:disabled) i {
+            transform: translateX(4px);
+        }
+
+        .btn-secondary {
+            background-color: transparent;
+            color: #009688; /* primary-500 */
+            font-weight: 600;
+            padding: 0.6rem 1.25rem;
+            border-radius: 0.75rem;
+            border: 2px solid #b2dfdb; /* primary-100 */
+            cursor: pointer;
+        }
+        .btn-secondary:hover {
+            background-color: #e0f2f1; /* primary-50 */
+            border-color: #009688; /* primary-500 */
+            color: #00796b; /* primary-700 */
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+        }
+        .dark .btn-secondary {
+            color: #80cbc4; /* primary-200 */
+            border-color: #00695c; /* primary-800 */
+        }
+        .dark .btn-secondary:hover {
+            background-color: #004d40; /* primary-900 */
+            border-color: #80cbc4; /* primary-200 */
+        }
+
+
+        .ripple {
+            position: absolute;
+            border-radius: 50%;
+            background-color: rgba(255, 255, 255, 0.6);
+            transform: scale(0);
+            animation: ripple-effect 0.6s linear;
+        }
+        @keyframes ripple-effect { to { transform: scale(4); opacity: 0; } }
+
+        .input-field {
+            border: 2px solid #e5e7eb;
+            border-radius: 0.75rem;
+            padding: 0.75rem 1rem;
+            font-size: 0.95rem;
+            background: white;
+        }
+        
+        .input-field:focus {
+            outline: none;
+            border-color: #40e0d0;
+            box-shadow: 0 0 0 4px rgba(64, 224, 208, 0.25);
+        }
+        
+        .dark .input-field { background: #374151; border-color: #4b5563; color: white; }
+        .dark .input-field:focus { border-color: #40e0d0; }
+        
+        .reveal { opacity: 0; transform: translateY(30px); transition: opacity 0.6s ease-out, transform 0.6s ease-out; }
+        .reveal.visible { opacity: 1; transform: translateY(0); }
+
+        @keyframes pulse { 0%, 100% { transform: scale(1); box-shadow: 0 8px 25px 0 rgba(64, 224, 208, 0.45); } 50% { transform: scale(1.05); box-shadow: 0 12px 30px 0 rgba(64, 224, 208, 0.55); } }
+        #startSetupBtn { animation: pulse 2s infinite; }
+
+        .mood-btn {
+            padding: 0.75rem 1.5rem; border-radius: 50px; font-weight: 600; border: none; cursor: pointer;
+            box-shadow: 0 4px 14px 0 rgba(0,0,0,0.1);
+        }
+        .mood-btn:hover { transform: translateY(-4px) scale(1.05); box-shadow: 0 8px 25px 0 rgba(0,0,0,0.15); }
+        .mood-btn i { transition: transform 0.3s ease; }
+        .mood-btn:hover i { transform: rotate(-15deg) scale(1.1); }
+        
+        header .group:hover i { transform: rotate(-15deg) scale(1.1); color: #40E0D0; }
+        
+        #badges span { transition: all 0.3s ease; }
+        #badges span:hover { transform: scale(1.1); background-color: #40e0d0; color: white; cursor: default; }
+        .dark #badges span:hover { background-color: #40e0d0; color: #004d40; }
+    </style>
+</head>
+<body class="min-h-screen bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-200 font-sans">
+    <div id="app-container" class="opacity-0 transition-opacity duration-500">
+        <section id="hero" class="relative overflow-hidden bg-cover bg-center" style="background-image: url('https://images.unsplash.com/photo-1571902943202-507ec2618e8f?q=80&w=2575&auto=format&fit=crop');">
+            <div class="absolute inset-0 bg-black-overlay"></div>
+            <div class="relative z-10 max-w-4xl mx-auto px-6 text-center">
+                <div class="mb-6">
+                    <h1 class="hero-title mb-4">
+                        <i data-lucide="zap" class="inline-block w-16 h-16"></i> VOLT
+                    </h1>
+                    <p class="text-xl md:text-2xl text-primary-50 font-light mb-8 max-w-2xl mx-auto leading-relaxed">
+                        Your AI-powered fitness companion for smarter workouts, better nutrition, and lasting results
+                    </p>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-4 justify-center items-center">
+                    <button id="startSetupBtn" class="btn-primary text-lg px-8 py-4 inline-flex items-center gap-2">
+                        Personalize Your Plan <i data-lucide="arrow-right-circle" class="w-6 h-6"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <div id="mainContent" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+            <header class="flex justify-between items-center mb-16 reveal">
+                <div class="flex items-center gap-3 group cursor-pointer">
+                    <h1 class="text-2xl md:text-3xl font-bold bg-gradient-to-r from-accent to-primary-600 bg-clip-text text-transparent">
+                        <i data-lucide="zap" class="inline-block w-8 h-8"></i> VOLT
+                    </h1>
+                    <span class="hidden sm:block text-sm text-gray-500 dark:text-gray-400 font-medium">AI Fitness Coach</span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <button id="openProfile" class="btn-secondary flex items-center gap-2">
+                        <i data-lucide="user" class="w-5 h-5"></i> Profile
+                    </button>
+                    <button id="darkToggle" class="w-12 h-12 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center hover:scale-105 transition-transform" aria-label="Toggle dark mode">
+                        <i data-lucide="moon" class="w-6 h-6 dark:hidden"></i>
+                        <i data-lucide="sun" class="w-6 h-6 hidden dark:inline"></i>
+                    </button>
+                </div>
+            </header>
+
+            <main class="space-y-12">
+                <section class="section-card card-hover p-8 text-center reveal">
+                    <div class="absolute inset-0 bg-cover bg-center z-0 opacity-10 dark:opacity-5" style="background-image: url('https://images.unsplash.com/photo-1576678927484-cc907957088c?q=80&w=2574&auto=format&fit=crop');"></div>
+                    <div class="relative z-10">
+                        <div class="max-w-2xl mx-auto">
+                            <h2 class="text-2xl font-bold mb-3 text-gray-900 dark:text-white">How are you feeling today?</h2>
+                            <p class="text-gray-600 dark:text-gray-300 mb-8">Let's create a workout that matches your energy level</p>
+                            
+                            <div class="flex justify-center gap-4 flex-wrap mb-8">
+                                <button data-mood="Energetic" class="mood-btn bg-gradient-to-r from-green-500 to-emerald-500 text-white hover:from-green-600 hover:to-emerald-600">
+                                    <i data-lucide="rocket" class="inline-block w-5 h-5 mr-2"></i> Energetic
+                                </button>
+                                <button data-mood="Tired" class="mood-btn bg-gradient-to-r from-gray-500 to-slate-500 text-white hover:from-gray-600 hover:to-slate-600">
+                                    <i data-lucide="battery-low" class="inline-block w-5 h-5 mr-2"></i> Tired
+                                </button>
+                                <button data-mood="Stressed" class="mood-btn bg-gradient-to-r from-blue-500 to-cyan-500 text-white hover:from-blue-600 hover:to-cyan-600">
+                                    <i data-lucide="brain-circuit" class="inline-block w-5 h-5 mr-2"></i> Stressed
+                                </button>
+                            </div>
+                            
+                            <p id="moodText" class="text-lg font-medium text-accent min-h-[28px] mb-6"></p>
+                            
+                            <div id="aiWorkoutContainer" class="hidden">
+                                <div class="flex gap-3 mb-6">
+                                    <button id="getWorkoutBtn" class="btn-primary flex-1 bg-gradient-to-r from-accent to-primary-600 text-white font-semibold py-3 px-6 rounded-xl hover:from-primary-600 hover:to-accent transition-all duration-200 flex items-center justify-center gap-2">
+                                        <i data-lucide="wand-2" class="w-5 h-5"></i> Get AI Workout Plan
+                                    </button>
+                                    <button id="readWorkoutBtn" class="hidden btn-secondary"><i data-lucide="volume-2" class="w-5 h-5"></i></button>
+                                </div>
+                                <div id="aiWorkoutPlan" class="bg-gray-50 dark:bg-gray-800 rounded-xl p-6 text-left whitespace-pre-wrap border-l-4 border-accent"></div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                
+                <section class="section-card card-hover p-8 reveal">
+                    <div class="absolute inset-0 bg-cover bg-center z-0 opacity-10 dark:opacity-5" style="background-image: url('https://images.unsplash.com/photo-1506126613408-eca07ce68773?q=80&w=2598&auto=format&fit=crop');"></div>
+                    <div class="relative z-10">
+                        <h2 class="text-2xl font-bold mb-6 text-center">
+                            <i data-lucide="bell" class="inline-block w-6 h-6 mr-2"></i> Smart Reminders
+                        </h2>
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                            <div class="space-y-4">
+                                <div class="flex items-center gap-4 mb-4">
+                                    <div class="w-16 h-16 rounded-full bg-green-100 dark:bg-green-900/20 flex items-center justify-center shadow-md">
+                                        <i data-lucide="timer" class="w-8 h-8 text-green-500"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="font-semibold text-gray-900 dark:text-white">Gym Time</h3>
+                                        <p class="text-sm text-gray-600 dark:text-gray-300">Set your workout schedule</p>
+                                    </div>
+                                </div>
+                                <input type="time" id="gymTime" class="input-field w-full">
+                                <button id="setGymReminder" class="btn-primary w-full">Set Gym Reminder</button>
+                                <p id="gymReminderStatus" class="text-sm text-gray-500 min-h-[20px]"></p>
+                            </div>
+                            
+                            <div class="space-y-4">
+                                <div class="flex items-center gap-4 mb-4">
+                                     <div class="w-16 h-16 rounded-full bg-blue-100 dark:bg-blue-900/20 flex items-center justify-center shadow-md">
+                                        <i data-lucide="glass-water" class="w-8 h-8 text-blue-500"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="font-semibold text-gray-900 dark:text-white">Hydration</h3>
+                                        <p class="text-sm text-gray-600 dark:text-gray-300">Stay hydrated throughout the day</p>
+                                    </div>
+                                </div>
+                                <input type="number" id="waterInterval" value="60" min="15" class="input-field w-full" placeholder="Minutes between reminders">
+                                <button id="toggleWaterReminder" class="btn-primary w-full">Start Water Reminder</button>
+                                <p id="waterReminderStatus" class="text-sm text-gray-500 min-h-[20px]"></p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="grid lg:grid-cols-3 gap-8 reveal">
+                    <div class="section-card card-hover p-8 flex flex-col">
+                        <div class="flex justify-between items-start mb-6">
+                            <div class="flex-1">
+                                <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
+                                    <i data-lucide="activity" class="w-6 h-6"></i> Workout Tracker
+                                </h2>
+                                <div class="space-y-2">
+                                    <label class="text-sm font-medium text-gray-600 dark:text-gray-300">Exercise</label>
+                                    <select id="exerciseSelect" class="input-field w-full">
+                                        <option value="squat">Squat</option>
+                                        <option value="curl">Bicep Curl (Right arm)</option>
+                                        <option value="pushup">Push-up</option>
+                                        <option value="shoulderpress">Shoulder Press (Right)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="text-right ml-4">
+                                <div class="bg-gradient-to-br from-primary-50 to-primary-100 dark:from-primary-900/20 dark:to-primary-800/20 rounded-2xl p-4">
+                                    <p class="text-xs text-gray-500 uppercase tracking-wide">Reps</p>
+                                    <p class="text-4xl font-black text-accent" id="repCount">0</p>
+                                    <p class="text-xs text-gray-500 uppercase tracking-wide mt-2">Time</p>
+                                    <p id="timerDisplay" class="text-xl font-bold text-gray-700 dark:text-gray-300">00:00</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <p id="poseMessage" class="text-gray-600 dark:text-gray-400 mb-4 p-3 bg-gray-50 dark:bg-gray-800 rounded-lg text-center min-h-[60px] flex items-center justify-center">
+                            Start the camera to begin tracking your workout
+                        </p>
+                        
+                        <div class="relative mb-6 w-full aspect-video rounded-2xl border-4 border-gray-200 dark:border-gray-700 overflow-hidden bg-cover bg-center" style="background-image: url('https://images.unsplash.com/photo-1599058917212-d750089bc07e?q=80&w=2669&auto=format&fit=crop');">
+                            <video id="video" class="absolute top-0 left-0 w-full h-full object-cover" autoplay playsinline muted></video>
+                            <div id="videoPlaceholder" class="absolute inset-0 flex items-center justify-center text-white/80 bg-black/30">
+                                <span class="text-lg font-semibold p-4 text-center">Camera feed will appear here</span>
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-3 gap-3 mb-6">
+                            <button id="workoutBtn" class="btn-primary col-span-2 disabled:opacity-50">Start Camera</button>
+                            <button id="resetRepsBtn" class="btn-secondary">Reset</button>
+                        </div>
+                        <button id="saveSetBtn" class="btn-primary mb-4"><i data-lucide="save" class="inline-block w-5 h-5 mr-2"></i> Save Set</button>
+                        
+                        <p id="debugAngle" class="text-xs text-gray-500 mb-4 font-mono"></p>
+                        
+                        <div class="mt-auto">
+                            <h3 class="font-semibold mb-3 flex items-center gap-2">
+                                <i data-lucide="award" class="w-5 h-5"></i> Achievements
+                            </h3>
+                            <div id="badges" class="flex flex-wrap gap-2 text-sm"></div>
+                        </div>
+                        
+                        <div id="messageBox" class="hidden fixed bottom-4 left-1/2 transform -translate-x-1/2 p-4 rounded-xl text-sm font-semibold shadow-2xl z-50 max-w-sm"></div>
+                    </div>
+
+                    <div class="section-card card-hover p-8 relative overflow-hidden">
+                        <div class="absolute inset-0 bg-cover bg-center z-0 opacity-10 dark:opacity-20" style="background-image: url('https://images.unsplash.com/photo-1498837167922-ddd27525d352?q=80&w=2670&auto=format&fit=crop');"></div>
+                        <div class="relative z-10">
+                            <h2 class="text-xl font-bold mb-6 flex items-center gap-2">
+                                <i data-lucide="soup" class="w-6 h-6"></i> Nutrition Hub
+                            </h2>
+                            
+                            <div class="space-y-6">
+                                <div>
+                                    <h3 class="font-semibold mb-3 text-gray-900 dark:text-white">Quick Lookup</h3>
+                                    <div class="flex gap-2">
+                                        <input id="foodInput" type="text" placeholder="e.g., '1 cup of rice'" class="input-field flex-1" />
+                                        <button id="foodBtn" class="btn-primary px-6">Go</button>
+                                    </div>
+                                </div>
+                                
+                                <div class="flex items-center">
+                                    <hr class="flex-grow border-gray-300 dark:border-gray-600">
+                                    <span class="mx-4 text-sm text-gray-500 font-medium">OR</span>
+                                    <hr class="flex-grow border-gray-300 dark:border-gray-600">
+                                </div>
+                                
+                                <div>
+                                    <input type="file" id="imageInput" accept="image/*">
+                                    <label for="imageInput" id="imageUploadLabel" class="w-full cursor-pointer bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white font-semibold py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition-all duration-200">
+                                        <i data-lucide="camera" class="w-5 h-5"></i> Analyze Meal from Image
+                                    </label>
+                                </div>
+                                
+                                <div id="foodResult" class="bg-gray-50/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-xl p-4 text-sm min-h-[120px] whitespace-pre-wrap border-l-4 border-green-500"></div>
+                            </div>
+                            
+                            <hr class="my-8 border-gray-200 dark:border-gray-700">
+                            
+                            <div>
+                                <h3 class="font-semibold mb-4 flex items-center gap-2">
+                                    <i data-lucide="calendar-days" class="w-5 h-5"></i> 7-Day Meal Planner
+                                </h3>
+                                <div class="flex gap-2 mb-4">
+                                    <input id="calorieTarget" type="number" placeholder="Daily calories (e.g., 2200)" class="input-field flex-1" />
+                                    <button id="mealPlanBtn" class="btn-primary px-6">Generate</button>
+                                </div>
+                                <div id="mealPlanResult" class="bg-gray-50/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-xl p-4 text-sm whitespace-pre-wrap border-l-4 border-accent"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="section-card card-hover p-8 flex flex-col relative overflow-hidden">
+                        <div class="absolute inset-0 bg-cover bg-center z-0 opacity-10 dark:opacity-20" style="background-image: url('https://images.unsplash.com/photo-1552196563-55cd4e45efb3?q=80&w=2826&auto=format&fit=crop');"></div>
+                        <div class="relative z-10 flex flex-col flex-grow">
+                            <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
+                                <i data-lucide="bot" class="w-6 h-6"></i> AI Fitness Coach
+                            </h2>
+                            
+                            <div id="chatBox" class="flex-grow h-64 overflow-y-auto mb-4 p-4 bg-gray-50/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-xl border-l-4 border-accent"></div>
+                            
+                            <div class="flex gap-2 mb-8">
+                                <input id="userMessage" type="text" placeholder="Ask about fitness, nutrition, or goals..." class="input-field flex-grow" />
+                                <button id="askBtn" class="btn-primary px-6">Ask</button>
+                            </div>
+                            
+                            <hr class="border-gray-200 dark:border-gray-700 mb-6">
+                            
+                            <div class="mt-auto">
+                                <h3 class="text-lg font-bold mb-4 flex items-center gap-2">
+                                    <i data-lucide="line-chart" class="w-5 h-5"></i> Progress Dashboard
+                                </h3>
+                                <div class="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-xl p-4 mb-4">
+                                    <canvas id="progressChart" class="w-full h-48"></canvas>
+                                </div>
+                                <p class="text-xs text-gray-500 text-center">Shows total reps per exercise for the last 14 days</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="grid md:grid-cols-2 gap-8 reveal">
+                    <div class="section-card card-hover p-8 text-center relative overflow-hidden text-white flex flex-col justify-center items-center">
+                        <div class="absolute inset-0 bg-cover bg-center" style="background-image: url('https://images.unsplash.com/photo-1548690312-e3b511d5b17b?q=80&w=2574&auto=format&fit=crop')"></div>
+                        <div class="absolute inset-0 bg-black/50"></div>
+                        <div class="relative z-10">
+                            <div class="w-16 h-16 bg-gradient-to-br from-green-400 to-emerald-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                                <i data-lucide="trending-up" class="w-8 h-8 text-white"></i>
+                            </div>
+                            <h2 class="text-2xl font-bold mb-4">Progress Predictor</h2>
+                            <p class="text-gray-200 leading-relaxed">
+                                Based on your activity, you're on track to lose 
+                                <span id="progressValue" class="font-bold text-green-400 text-xl">2.1 kg</span> 
+                                in the next 4 weeks! <i data-lucide="trophy" class="inline-block w-5 h-5"></i>
+                            </p>
+                        </div>
+                    </div>
+                    
+                    <div class="section-card card-hover p-8 text-center relative overflow-hidden text-white flex flex-col justify-center items-center">
+                        <div class="absolute inset-0 bg-cover bg-center" style="background-image: url('https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?q=80&w=2670&auto=format&fit=crop')"></div>
+                        <div class="absolute inset-0 bg-black/50"></div>
+                        <div class="relative z-10">
+                            <div class="w-16 h-16 bg-gradient-to-br from-orange-400 to-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                                <i data-lucide="target" class="w-8 h-8 text-white"></i>
+                            </div>
+                            <h2 class="text-xl font-bold mb-4">Rewards & Challenges</h2>
+                            <p class="text-gray-200 mb-6 min-h-[60px] flex items-center justify-center" id="challengeText">
+                                You've earned <span class="font-bold text-orange-400 mx-1">1,250 points</span> this week! 
+                                Click below for a new challenge.
+                            </p>
+                            <button id="challengeBtn" class="btn-primary w-full"><i data-lucide="gift" class="inline-block w-5 h-5 mr-2"></i> Generate New Challenge</button>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="section-card card-hover p-8 reveal">
+                    <div class="absolute inset-0 bg-cover bg-center z-0 opacity-5 dark:opacity-10" style="background-image: url('https://images.unsplash.com/photo-1558495034-54c740263638?q=80&w=2670&auto=format&fit=crop');"></div>
+                    <div class="relative z-10">
+                        <h2 class="text-xl font-bold mb-6 flex items-center gap-2">
+                            <i data-lucide="history" class="w-6 h-6"></i> Workout History
+                        </h2>
+                        <div id="historyList" class="space-y-3"></div>
+                    </div>
+                </section>
+            </main>
+        </div>
+
+        <div id="disclaimerModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md hidden p-4">
+            <div id="disclaimerModalCard" class="bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-2xl max-w-lg w-full mx-4 transform transition-all duration-300 scale-95 opacity-0 relative">
+                 <button id="closeDisclaimer" class="absolute top-4 right-4 w-10 h-10 rounded-full bg-gray-100 dark:bg-gray-700 flex items-center justify-center text-xl hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors">
+                    <i data-lucide="x" class="w-6 h-6"></i>
+                </button>
+                <div class="text-center mb-6">
+                    <div class="w-16 h-16 bg-red-100 dark:bg-red-900/20 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i data-lucide="alert-triangle" class="w-8 h-8 text-red-600"></i>
+                    </div>
+                    <h3 class="text-xl font-bold">Medical Disclaimer</h3>
+                </div>
+                <p class="text-sm text-gray-700 dark:text-gray-300 leading-relaxed mb-6">
+                    This app is for informational and educational purposes only. It is not a substitute for professional medical advice, diagnosis, or treatment. Always seek the advice of your physician or other qualified health provider with any questions you may have regarding a medical condition.
+                </p>
+                 <div class="flex items-center space-x-3 mb-6">
+                    <input type="checkbox" id="disclaimerCheckbox" class="h-5 w-5 rounded border-gray-300 text-accent focus:ring-accent focus:ring-2 focus:ring-offset-2 dark:bg-gray-600 dark:border-gray-500">
+                    <label for="disclaimerCheckbox" class="text-sm text-gray-600 dark:text-gray-400">I have read and agree to the terms.</label>
+                </div>
+                <button id="acceptDisclaimer" class="btn-primary w-full disabled:opacity-50 disabled:cursor-not-allowed" disabled>I Understand and Accept</button>
+            </div>
+        </div>
+
+        <div id="profileSetup" class="fixed inset-0 z-50 flex items-start justify-center bg-black/60 backdrop-blur-md hidden p-4 pt-16">
+            <div class="bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-2xl max-w-lg w-full mx-4 transform transition-all duration-300 scale-95 opacity-0" id="profileSetupCard">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-2xl font-bold flex items-center gap-2">
+                        <i data-lucide="user-circle" class="w-8 h-8 text-accent"></i> Tell Us About Yourself
+                    </h3>
+                    <button id="closeProfileSetup" class="w-10 h-10 rounded-full bg-gray-100 dark:bg-gray-700 flex items-center justify-center text-xl hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors">
+                        <i data-lucide="x" class="w-6 h-6"></i>
+                    </button>
+                </div>
+                <p class="text-gray-600 dark:text-gray-300 mb-8">Personalizing your plan ensures better recommendations and tracking.</p>
+
+                <div class="space-y-6">
+                    <div>
+                        <label for="nameInput" class="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-2">Full Name</label>
+                        <input id="nameInput" class="input-field w-full" placeholder="e.g., Alex Johnson"/>
+                    </div>
+                    
+                    <div class="grid grid-cols-3 gap-4">
+                        <div>
+                            <label for="ageInput" class="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-2">Age</label>
+                            <input id="ageInput" type="number" class="input-field w-full" placeholder="Years">
+                        </div>
+                        <div>
+                            <label for="heightInput" class="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-2">Height</label>
+                            <input id="heightInput" type="number" class="input-field w-full" placeholder="cm">
+                        </div>
+                        <div>
+                            <label for="weightInput" class="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-2">Weight</label>
+                            <input id="weightInput" type="number" class="input-field w-full" placeholder="kg">
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label for="goalInput" class="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-2">Fitness Goal</label>
+                        <select id="goalInput" class="input-field w-full">
+                            <option value="">Select a Goal</option>
+                            <option value="fat loss">Fat Loss</option>
+                            <option value="muscle gain">Muscle Gain</option>
+                            <option value="endurance">Endurance</option>
+                            <option value="general fitness">General Fitness</option>
+                        </select>
+                    </div>
+                    
+                    <div>
+                        <label for="genderInput" class="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-2">Gender</label>
+                        <select id="genderInput" class="input-field w-full">
+                            <option value="">Select Gender</option>
+                            <option value="male">Male</option>
+                            <option value="female">Female</option>
+                            <option value="other">Other</option>
+                        </select>
+                    </div>
+                    
+                    <div id="goalAdvice" class="bg-primary-50 dark:bg-primary-900/20 border-l-4 border-accent p-4 rounded-lg text-sm hidden"></div>
+                    
+                    <button id="saveAndContinueBtn" class="btn-primary w-full text-lg py-3">Save & Continue</button>
+                    <p id="profileSavedMsg" class="text-green-600 text-center hidden font-medium"><i data-lucide="check-circle" class="inline-block w-5 h-5 mr-1"></i> Profile saved successfully!</p>
+                </div>
+            </div>
+        </div>
+
+    </div>
+    <script>
+        lucide.createIcons();
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- App Initialization ---
+            document.getElementById('app-container').classList.remove('opacity-0');
+
+            // --- Ripple Effect ---
+            document.querySelectorAll('.btn-primary, .mood-btn').forEach(button => {
+                button.addEventListener('click', function (e) {
+                    if (this.disabled) return;
+                    const rect = this.getBoundingClientRect();
+                    const ripple = document.createElement('span');
+                    const x = e.clientX - rect.left;
+                    const y = e.clientY - rect.top;
+                    ripple.style.left = `${x}px`;
+                    ripple.style.top = `${y}px`;
+                    ripple.classList.add('ripple');
+                    this.appendChild(ripple);
+                    setTimeout(() => {
+                        ripple.remove();
+                    }, 600);
+                });
+            });
+
+            // --- Scroll Animations ---
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('visible');
+                    }
+                });
+            }, { threshold: 0.1 });
+            document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+            
+            // --- Disclaimer Modal Logic ---
+            const disclaimerModal = document.getElementById('disclaimerModal');
+            const disclaimerModalCard = document.getElementById('disclaimerModalCard');
+            const acceptDisclaimer = document.getElementById('acceptDisclaimer');
+            const closeDisclaimer = document.getElementById('closeDisclaimer');
+            const disclaimerCheckbox = document.getElementById('disclaimerCheckbox');
+
+            function openDisclaimerModal() {
+                disclaimerModal.classList.remove('hidden');
+                setTimeout(() => {
+                    disclaimerModalCard.classList.remove('scale-95', 'opacity-0');
+                }, 10);
+            }
+            function closeDisclaimerModal() {
+                disclaimerModalCard.classList.add('scale-95', 'opacity-0');
+                setTimeout(() => {
+                    disclaimerModal.classList.add('hidden');
+                }, 300);
+            }
+
+            if (localStorage.getItem('disclaimerAccepted') !== 'true') {
+                openDisclaimerModal();
+            }
+
+            disclaimerCheckbox.addEventListener('change', () => {
+                acceptDisclaimer.disabled = !disclaimerCheckbox.checked;
+            });
+
+            acceptDisclaimer.addEventListener('click', () => {
+                if (disclaimerCheckbox.checked) {
+                    localStorage.setItem('disclaimerAccepted', 'true');
+                    closeDisclaimerModal();
+                }
+            });
+            closeDisclaimer.addEventListener('click', closeDisclaimerModal);
+
+
+            // --- Gemini API Helper ---
+            const apiKey = "AIzaSyAXJi4mXPMvAOKgvz4PCfzH-ndz8xVccmE";
+            const TEXT_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+            const TTS_API_URL  = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+
+            async function callGemini(prompt, retries = 3, delay = 1000) {
+                for (let i = 0; i < retries; i++) {
+                    try {
+                        const payload = { contents: [{ parts: [{ text: prompt }] }] };
+                        const response = await fetch(TEXT_API_URL, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+                        if (!response.ok) throw new Error(`API Error: ${response.status} ${response.statusText}`);
+                        const result = await response.json();
+                        const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                        if (text) return text;
+                        throw new Error('Invalid response structure from API');
+                    } catch (error) {
+                        console.error(`Attempt ${i + 1} failed:`, error);
+                        if (i === retries - 1) return "Sorry, I'm having trouble connecting to the AI. Please try again later.";
+                        await new Promise(res => setTimeout(res, delay * Math.pow(2, i)));
+                    }
+                }
+            }
+
+            async function callGeminiVision(prompt, base64ImageData) {
+                const payload = {
+                    contents: [{ parts: [ { text: prompt }, { inlineData: { mimeType: 'image/jpeg', data: base64ImageData } } ] }]
+                };
+                try {
+                    const response = await fetch(TEXT_API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                    if (!response.ok) throw new Error(`Vision API Error: ${response.status} ${response.statusText}`);
+                    const result = await response.json();
+                    const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (text) return text;
+                    throw new Error('Invalid vision response structure');
+                } catch (error) {
+                    console.error('Gemini Vision Error:', error);
+                    return "Sorry, I couldn't analyze the image. Please try another one.";
+                }
+            }
+
+            async function callGeminiTTS(text) {
+                const payload = {
+                    contents: [{ parts: [{ text: `Read this workout plan clearly and energetically: ${text}` }] }],
+                    generationConfig: { responseModalities: ['AUDIO'] },
+                    model: 'gemini-2.5-flash-preview-tts'
+                };
+                try {
+                    const response = await fetch(TTS_API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                    if (!response.ok) throw new Error(`TTS API Error: ${response.status} ${response.statusText}`);
+                    const result = await response.json();
+                    const part = result?.candidates?.[0]?.content?.parts?.[0];
+                    if (part?.inlineData?.data && part?.inlineData?.mimeType?.startsWith('audio/')) return part.inlineData.data;
+                    throw new Error('No audio data in response');
+                } catch (error) {
+                    console.error('TTS Generation Error:', error);
+                    return null;
+                }
+            }
+
+            function base64ToArrayBuffer(base64) {
+                const binaryString = window.atob(base64);
+                const len = binaryString.length;
+                const bytes = new Uint8Array(len);
+                for (let i = 0; i < len; i++) bytes[i] = binaryString.charCodeAt(i);
+                return bytes.buffer;
+            }
+            function pcmToWav(pcmData, sampleRate) {
+                const numChannels = 1, bitsPerSample = 16;
+                const byteRate = sampleRate * numChannels * bitsPerSample / 8;
+                const blockAlign = numChannels * bitsPerSample / 8;
+                const dataSize = pcmData.length * 2;
+                const buffer = new ArrayBuffer(44 + dataSize);
+                const view = new DataView(buffer);
+                function writeString(view, offset, string) { for (let i = 0; i < string.length; i++) view.setUint8(offset + i, string.charCodeAt(i)); }
+                writeString(view, 0, 'RIFF'); view.setUint32(4, 36 + dataSize, true); writeString(view, 8, 'WAVE');
+                writeString(view, 12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+                view.setUint16(22, numChannels, true); view.setUint32(24, sampleRate, true); view.setUint32(28, byteRate, true);
+                view.setUint16(32, blockAlign, true); view.setUint16(34, bitsPerSample, true);
+                writeString(view, 36, 'data'); view.setUint32(40, dataSize, true);
+                for (let i = 0; i < pcmData.length; i++) view.setInt16(44 + i * 2, pcmData[i], true);
+                return new Blob([view], { type: 'audio/wav' });
+            }
+
+            const darkToggle = document.getElementById('darkToggle');
+            darkToggle.addEventListener('click', () => document.documentElement.classList.toggle('dark'));
+
+            const profileSetup = document.getElementById('profileSetup');
+            const profileSetupCard = document.getElementById('profileSetupCard');
+            const openProfile = document.getElementById('openProfile');
+            const startSetupBtn = document.getElementById('startSetupBtn');
+            const closeProfileSetup = document.getElementById('closeProfileSetup');
+            const saveAndContinueBtn = document.getElementById('saveAndContinueBtn');
+            const profileSavedMsg = document.getElementById('profileSavedMsg');
+            const goalAdvice = document.getElementById('goalAdvice');
+
+            const nameInput = document.getElementById('nameInput');
+            const ageInput = document.getElementById('ageInput');
+            const heightInput = document.getElementById('heightInput');
+            const weightInput = document.getElementById('weightInput');
+            const goalInput = document.getElementById('goalInput');
+            const genderInput = document.getElementById('genderInput');
+
+            function openProfileModal() {
+                loadProfile();
+                profileSetup.classList.remove('hidden');
+                setTimeout(() => {
+                    profileSetupCard.classList.remove('scale-95', 'opacity-0');
+                }, 10);
+            }
+
+            function closeProfileModal() {
+                 profileSetupCard.classList.add('scale-95', 'opacity-0');
+                 setTimeout(() => {
+                    profileSetup.classList.add('hidden');
+                 }, 200);
+            }
+
+            function saveProfile() {
+                const p = {
+                    name: nameInput.value.trim(),
+                    age: Number(ageInput.value) || '',
+                    height: Number(heightInput.value) || '',
+                    weight: Number(weightInput.value) || '',
+                    goal: goalInput.value,
+                    gender: genderInput.value
+                };
+                localStorage.setItem('pt_profile', JSON.stringify(p));
+                profileSavedMsg.classList.remove('hidden');
+                setTimeout(() => profileSavedMsg.classList.add('hidden'), 1500);
+                renderBadges();
+                if (p.age && p.height && p.weight && p.goal) {
+                    getGoalAdvice(p);
+                } else {
+                    goalAdvice.classList.add('hidden');
+                }
+                return p;
+            }
+
+            function loadProfile() {
+                const p = JSON.parse(localStorage.getItem('pt_profile') || '{}');
+                nameInput.value = p.name || '';
+                ageInput.value = p.age || '';
+                heightInput.value = p.height || '';
+                weightInput.value = p.weight || '';
+                goalInput.value = p.goal || '';
+                genderInput.value = p.gender || '';
+                if (p.age && p.height && p.weight && p.goal) {
+                    getGoalAdvice(p);
+                } else {
+                    goalAdvice.classList.add('hidden');
+                }
+            }
+
+            startSetupBtn.addEventListener('click', openProfileModal);
+            openProfile.addEventListener('click', openProfileModal);
+            closeProfileSetup.addEventListener('click', closeProfileModal);
+            
+            saveAndContinueBtn.addEventListener('click', () => {
+                saveProfile();
+                closeProfileModal();
+                setTimeout(() => {
+                    document.getElementById('mainContent').scrollIntoView({ behavior: 'smooth' });
+                }, 300);
+            });
+
+            async function getGoalAdvice(profile) {
+                goalAdvice.textContent = 'Generating personalized advice...';
+                goalAdvice.classList.remove('hidden');
+                const prompt = `Based on a user's profile with Age: ${profile.age}, Height: ${profile.height}cm, Weight: ${profile.weight}kg, Gender: ${profile.gender}, and Goal: ${profile.goal}, provide a concise, single-paragraph piece of advice. Calculate their BMI and state whether it falls in the underweight, healthy, overweight, or obese range. Based on their goal, provide one specific, actionable tip. Start with an emoji.`;
+                const advice = await callGemini(prompt);
+                goalAdvice.textContent = advice;
+            }
+
+            const moodText = document.getElementById('moodText');
+            const aiWorkoutContainer = document.getElementById('aiWorkoutContainer');
+            const getWorkoutBtn = document.getElementById('getWorkoutBtn');
+            const readWorkoutBtn = document.getElementById('readWorkoutBtn');
+            const aiWorkoutPlan = document.getElementById('aiWorkoutPlan');
+            let currentMood = '', currentWorkoutPlan = '';
+
+            document.querySelectorAll('.mood-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    currentMood = btn.dataset.mood;
+                    let suggestion = '';
+                    switch (currentMood) {
+                        case 'Energetic': suggestion = 'Great! Try a high-intensity workout.'; break;
+                        case 'Tired': suggestion = 'Maybe a light walk or stretching.'; break;
+                        case 'Stressed': suggestion = 'Consider a calming yoga session.'; break;
+                    }
+                    moodText.innerHTML = `Mood: <b>${currentMood}</b>. ${suggestion}`;
+                    aiWorkoutContainer.classList.remove('hidden');
+                    aiWorkoutPlan.innerHTML = '';
+                    readWorkoutBtn.classList.add('hidden');
+                    currentWorkoutPlan = '';
+                });
+            });
+
+            function profileStr() {
+                const p = JSON.parse(localStorage.getItem('pt_profile') || '{}');
+                const bits = [];
+                if (p.age) bits.push(`age ${p.age}`);
+                if (p.height) bits.push(`height ${p.height} cm`);
+                if (p.weight) bits.push(`weight ${p.weight} kg`);
+                if (p.goal) bits.push(`goal: ${p.goal}`);
+                if (p.gender) bits.push(`gender: ${p.gender}`);
+                return bits.join(', ');
+            }
+
+            getWorkoutBtn.addEventListener('click', async () => {
+                if (!currentMood) return;
+                aiWorkoutPlan.innerHTML = 'Generating your personalized workout...';
+                readWorkoutBtn.classList.add('hidden');
+                const prompt = `You are a friendly fitness coach. User mood: "${currentMood}". User profile: ${profileStr() || 'N/A'}.
+Create a concise, motivating workout: Warm-up (2 lines), Main Workout (3 exercises with sets/reps), and Cool-down (2 lines). Use emojis and bullet points.`;
+                currentWorkoutPlan = await callGemini(prompt);
+                aiWorkoutPlan.innerHTML = currentWorkoutPlan;
+                if (currentWorkoutPlan) readWorkoutBtn.classList.remove('hidden');
+            });
+
+            readWorkoutBtn.addEventListener('click', async () => {
+                if(!currentWorkoutPlan) return;
+                readWorkoutBtn.disabled = true; readWorkoutBtn.innerHTML = '<i data-lucide="loader-2" class="animate-spin w-5 h-5"></i>';
+                lucide.createIcons();
+                const audioData = await callGeminiTTS(currentWorkoutPlan);
+                if(audioData) {
+                    const pcmData = base64ToArrayBuffer(audioData);
+                    const pcm16 = new Int16Array(pcmData);
+                    const wavBlob = pcmToWav(pcm16, 24000);
+                    const audioUrl = URL.createObjectURL(wavBlob);
+                    const audio = new Audio(audioUrl); audio.play();
+                    audio.onended = () => { readWorkoutBtn.disabled = false; readWorkoutBtn.innerHTML = '<i data-lucide="volume-2" class="w-5 h-5"></i>'; lucide.createIcons(); };
+                } else {
+                    readWorkoutBtn.disabled = false; readWorkoutBtn.innerHTML = '<i data-lucide="volume-x" class="w-5 h-5"></i>'; lucide.createIcons();
+                    aiWorkoutPlan.innerHTML += "\n\nSorry, couldn't generate audio.";
+                }
+            });
+
+            const video = document.getElementById('video');
+            const workoutBtn = document.getElementById('workoutBtn');
+            const videoPlaceholder = document.getElementById('videoPlaceholder');
+            const resetRepsBtn = document.getElementById('resetRepsBtn');
+            const saveSetBtn = document.getElementById('saveSetBtn');
+            const poseMessage = document.getElementById('poseMessage');
+            const repCountEl = document.getElementById('repCount');
+            const exerciseSelect = document.getElementById('exerciseSelect');
+            const debugAngle = document.getElementById('debugAngle');
+
+            let detector, stream, isWorkoutActive = false, animationFrameId;
+            let repCount = 0;
+            let squatState = 'up', curlState = 'extended', pushState = 'up', pressState = 'down';
+
+            function toDeg(rad){ return rad * 180 / Math.PI; }
+            function angle(a, b, c) {
+                const ab = {x: a.x-b.x, y: a.y-b.y}, cb = {x: c.x-b.x, y: c.y-b.y};
+                const dot = ab.x*cb.x + ab.y*cb.y;
+                const magAB = Math.hypot(ab.x, ab.y), magCB = Math.hypot(cb.x, cb.y);
+                if (magAB === 0 || magCB === 0) return null;
+                return toDeg(Math.acos(Math.min(1, Math.max(-1, dot/(magAB*magCB)))));
+            }
+            function key(kps, name){ return kps.find(p => p.name === name); }
+
+            async function initPoseDetection() {
+                try {
+                    detector = await poseDetection.createDetector( poseDetection.SupportedModels.MoveNet, { modelType: poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING });
+                    workoutBtn.disabled = false;
+                    workoutBtn.innerText = 'Start Camera';
+                } catch (e) {
+                    console.error('Error loading model:', e);
+                    poseMessage.innerText = 'Could not load model.';
+                }
+            }
+
+            async function startCamera() {
+                try {
+                    stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                    video.srcObject = stream;
+                    videoPlaceholder.classList.add('hidden');
+                    isWorkoutActive = true;
+                    detectPoseLoop();
+                    workoutBtn.innerText = 'Stop Camera';
+                } catch (e) {
+                    console.error('Camera access denied:', e);
+                    poseMessage.innerText = 'Please allow camera access.';
+                }
+            }
+
+            function stopCamera() {
+                if (stream) stream.getTracks().forEach(t => t.stop());
+                isWorkoutActive = false;
+                cancelAnimationFrame(animationFrameId);
+                video.srcObject = null;
+                videoPlaceholder.classList.remove('hidden');
+                workoutBtn.innerText = 'Start Camera';
+                poseMessage.innerText = 'Start camera to begin.';
+                video.parentElement.style.borderColor = 'rgb(229 231 235)';
+                resetReps();
+            }
+
+            function resetReps(){
+                repCount = 0; squatState = 'up'; curlState = 'extended'; pushState = 'up'; pressState = 'down';
+                repCountEl.innerText = repCount;
+                debugAngle.textContent = '';
+            }
+
+            async function detectPoseLoop() {
+                if (!detector || !isWorkoutActive) return;
+                try {
+                    const poses = await detector.estimatePoses(video);
+                    if (poses && poses.length > 0) {
+                        const k = poses[0].keypoints;
+                        const mode = exerciseSelect.value;
+
+                        if (mode === 'squat') {
+                            const lH = key(k, 'left_hip'), lK = key(k, 'left_knee');
+                            if (lH?.score > 0.5 && lK?.score > 0.5) {
+                                const hipBelowKnee = lH.y > lK.y;
+                                if (squatState === 'up' && hipBelowKnee) {
+                                    squatState = 'down'; poseMessage.innerText = 'Down, now go up!';
+                                } else if (squatState === 'down' && !hipBelowKnee) {
+                                    squatState = 'up'; repCount++; repCountEl.innerText = repCount; poseMessage.innerText = 'Nice one!';
+                                }
+                            } else poseMessage.innerText = 'Make sure your lower body is visible!';
+                            debugAngle.textContent = '';
+                        }
+                        else if (mode === 'curl') {
+                            const rS = key(k, 'right_shoulder'), rE = key(k, 'right_elbow'), rW = key(k, 'right_wrist');
+                            if (rS?.score > 0.5 && rE?.score > 0.5 && rW?.score > 0.5) {
+                                const elbowAngle = angle(rS, rE, rW);
+                                if (elbowAngle) {
+                                    debugAngle.textContent = `Elbow angle: ${elbowAngle.toFixed(0)}°`;
+                                    if (curlState === 'extended' && elbowAngle < 55) {
+                                        curlState = 'flexed'; poseMessage.innerText = 'Squeeze at the top!';
+                                    } else if (curlState === 'flexed' && elbowAngle > 160) {
+                                        curlState = 'extended'; repCount++; repCountEl.innerText = repCount; poseMessage.innerText = 'Control the descent — rep done!';
+                                    }
+                                }
+                            } else { poseMessage.innerText = 'Show your right arm clearly to the camera.'; debugAngle.textContent = ''; }
+                        }
+                        else if (mode === 'pushup') {
+                            const rS = key(k, 'right_shoulder'), rE = key(k, 'right_elbow'), rW = key(k, 'right_wrist');
+                            if (rS?.score > 0.5 && rE?.score > 0.5 && rW?.score > 0.5) {
+                                const elbowAngle = angle(rS, rE, rW);
+                                if (elbowAngle) {
+                                    debugAngle.textContent = `Push-up elbow: ${elbowAngle.toFixed(0)}°`;
+                                    if (pushState === 'up' && elbowAngle < 80) {
+                                        pushState = 'down'; poseMessage.innerText = 'Go deep!';
+                                    } else if (pushState === 'down' && elbowAngle > 150) {
+                                        pushState = 'up'; repCount++; repCountEl.innerText = repCount; poseMessage.innerText = 'Strong press!';
+                                    }
+                                }
+                            } else poseMessage.innerText = 'Keep your upper body in frame (side view works best).';
+                        }
+                        else if (mode === 'shoulderpress') {
+                            const rS = key(k, 'right_shoulder'), rE = key(k, 'right_elbow'), rW = key(k, 'right_wrist');
+                            if (rS?.score > 0.5 && rE?.score > 0.5 && rW?.score > 0.5) {
+                                const elbowAngle = angle(rS, rE, rW);
+                                const wristAboveShoulder = rW.y < rS.y;
+                                if (elbowAngle) {
+                                    debugAngle.textContent = `Press elbow: ${elbowAngle.toFixed(0)}°`;
+                                    const upPos = wristAboveShoulder && elbowAngle > 150;
+                                    const downPos = !wristAboveShoulder && elbowAngle < 120;
+                                    if (pressState === 'down' && upPos) {
+                                        pressState = 'up'; poseMessage.innerText = 'Lockout — great!';
+                                    } else if (pressState === 'up' && downPos) {
+                                        pressState = 'down'; repCount++; repCountEl.innerText = repCount; poseMessage.innerText = 'Controlled descent — rep done!';
+                                    }
+                                }
+                            } else poseMessage.innerText = 'Keep your right arm visible and try a side angle.';
+                        }
+                    }
+                } catch (e) { console.error('Pose estimation error:', e); }
+                if (isWorkoutActive) animationFrameId = requestAnimationFrame(detectPoseLoop);
+            }
+
+            workoutBtn.addEventListener('click', () => isWorkoutActive ? stopCamera() : startCamera());
+            resetRepsBtn.addEventListener('click', resetReps);
+            exerciseSelect.addEventListener('change', () => {
+                poseMessage.innerText = `Mode: ${exerciseSelect.options[exerciseSelect.selectedIndex].text} — get into position!`;
+                resetReps();
+            });
+
+            workoutBtn.disabled = true; workoutBtn.innerText = 'Loading Model...';
+            initPoseDetection();
+            
+            function showAlert(message, type) {
+                const msgBox = document.getElementById('messageBox');
+                msgBox.textContent = message;
+                msgBox.className = "fixed bottom-4 left-1/2 -translate-x-1/2 p-4 rounded-xl text-sm font-semibold shadow-2xl z-50 max-w-sm transition-all duration-300";
+                msgBox.classList.add(type === 'success' ? 'bg-green-500 text-white' : 'bg-red-500 text-white');
+                msgBox.classList.remove('hidden');
+                setTimeout(() => { msgBox.classList.add('hidden'); }, 2000);
+            }
+
+            function loadHistory() { return JSON.parse(localStorage.getItem('pt_history') || '[]'); }
+            function saveHistory(h) { localStorage.setItem('pt_history', JSON.stringify(h)); }
+
+            async function addHistoryEntry(exercise, reps) {
+                const totals = computeTotals();
+                const feedbackPrompt = `You are an encouraging AI fitness coach. A user just completed a set of ${reps} reps of ${exercise}. Their total reps for this exercise is now ${totals[exercise] || reps}. Analyze this data and provide a concise, positive, and motivating feedback message. Mention their total rep count and provide a short, encouraging comment.`;
+                const feedback = await callGemini(feedbackPrompt);
+                showAlert(feedback, 'success');
+                const h = loadHistory();
+                h.unshift({ id: Date.now(), date: new Date().toISOString(), exercise, reps });
+                saveHistory(h.slice(0, 200));
+                renderHistory();
+                renderChart();
+                renderBadges();
+            }
+
+            saveSetBtn.addEventListener('click', () => {
+                if (repCount <= 0) { showAlert('No reps to save.', 'error'); return; }
+                addHistoryEntry(exerciseSelect.value, repCount);
+                resetReps();
+            });
+
+            function renderHistory() {
+                const container = document.getElementById('historyList');
+                if (!container) return;
+                container.innerHTML = loadHistory().slice(0, 50).map(item => `<div class="mb-2 p-3 border rounded-lg dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800"><div class="text-sm text-gray-500">${new Date(item.date).toLocaleString()}</div><div class="font-medium">${item.exercise} — ${item.reps} reps</div></div>`).join('') || '<p class="text-center text-gray-500">Your workout history will appear here.</p>';
+            }
+
+            function computeTotals() {
+                return loadHistory().reduce((acc, it) => ({...acc, [it.exercise]: (acc[it.exercise] || 0) + it.reps}), {});
+            }
+            function renderBadges() {
+                const container = document.getElementById('badges');
+                const totals = computeTotals();
+                const badges = [];
+                if (totals.squat >= 100) badges.push('100+ Squats');
+                if (totals.curl >= 100) badges.push('100+ Curls');
+                if (totals.pushup >= 50) badges.push('50+ Push-ups');
+                if (totals.shoulderpress >= 50) badges.push('50+ Presses');
+                container.innerHTML = badges.length ? badges.map(b => `<span class="px-2 py-1 bg-gray-100 dark:bg-gray-700 rounded-full">${b}</span>`).join(' ') : '<span class="text-gray-500">Keep going — badges will appear here!</span>';
+            }
+
+            const ctx = document.getElementById('progressChart').getContext('2d');
+            let progressChart = null;
+            function renderChart() {
+                const history = loadHistory();
+                const days = Array.from({length: 14}, (_, i) => { const d = new Date(); d.setDate(d.getDate() - i); return d; }).reverse();
+                const labels = days.map(d => d.toLocaleString('en-US', { month: 'short', day: 'numeric' }));
+                const exercises = ['squat', 'curl', 'pushup', 'shoulderpress'];
+                const colors = ['#40e0d0', '#009688', '#00796b', '#004d40'];
+                const datasets = exercises.map((ex, index) => ({
+                    label: ex.charAt(0).toUpperCase() + ex.slice(1),
+                    data: days.map(day => history.filter(h => h.exercise === ex && new Date(h.date).toDateString() === day.toDateString()).reduce((s, it) => s + it.reps, 0)),
+                    backgroundColor: colors[index],
+                    borderColor: colors[index],
+                    borderWidth: 1
+                }));
+                if (progressChart) progressChart.destroy();
+                progressChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: { labels, datasets },
+                    options: {
+                        responsive: true, maintainAspectRatio: false,
+                        plugins: { legend: { position: 'top' }, title: { display: true, text: 'Total Reps per Exercise', color: document.documentElement.classList.contains('dark') ? '#d1d5db' : '#374151' } },
+                        scales: { x: { stacked: true, grid: { color: document.documentElement.classList.contains('dark') ? '#4b5563' : '#e5e7eb' }, ticks: { color: document.documentElement.classList.contains('dark') ? '#d1d5db' : '#374151' } }, y: { stacked: true, beginAtZero: true, grid: { color: document.documentElement.classList.contains('dark') ? '#4b5563' : '#e5e7eb' }, ticks: { color: document.documentElement.classList.contains('dark') ? '#d1d5db' : '#374151' } } }
+                    }
+                });
+            }
+
+            const foodInput = document.getElementById('foodInput');
+            const foodBtn = document.getElementById('foodBtn');
+            const foodResult = document.getElementById('foodResult');
+            const imageInput = document.getElementById('imageInput');
+            const imageUploadLabel = document.getElementById('imageUploadLabel');
+
+            async function analyzeFoodText() {
+                const query = foodInput.value.trim(); if (!query) return;
+                foodResult.innerHTML = 'Analyzing with AI...';
+                const prompt = `Provide an estimated nutritional breakdown for "${query}". Include Calories, Protein, Fat, and Carbs. If it's a general food, provide a typical value per common serving size. Format the response as a simple, clean list using emojis.`;
+                foodResult.innerHTML = await callGemini(prompt);
+            }
+
+            imageInput.addEventListener('change', (event) => {
+                const file = event.target.files[0]; if (!file) return;
+                const reader = new FileReader();
+                reader.onloadend = async () => {
+                    const base64Data = reader.result.split(',')[1];
+                    foodResult.innerHTML = 'Analyzing image with AI...';
+                    imageUploadLabel.innerHTML = '<i data-lucide="loader-2" class="animate-spin w-5 h-5 mr-2"></i> Analyzing...'; lucide.createIcons();
+                    const prompt = "Analyze this image of a meal. Identify the food items and provide a concise, estimated nutritional breakdown (Calories, Protein, Fat, Carbs) for the entire meal. Format it as a simple, clean list using emojis.";
+                    const result = await callGeminiVision(prompt, base64Data);
+                    foodResult.innerHTML = result;
+                    imageUploadLabel.innerHTML = '<i data-lucide="camera" class="w-5 h-5"></i> Analyze Meal from Image'; lucide.createIcons();
+                };
+                reader.readAsDataURL(file);
+            });
+            foodBtn.addEventListener('click', analyzeFoodText);
+            foodInput.addEventListener('keydown', e => { if (e.key === 'Enter') analyzeFoodText(); });
+
+            const mealPlanBtn = document.getElementById('mealPlanBtn');
+            const mealPlanResult = document.getElementById('mealPlanResult');
+            mealPlanBtn.addEventListener('click', async () => {
+                const cals = Number(document.getElementById('calorieTarget').value) || 2200;
+                mealPlanResult.innerHTML = 'Generating 7-day meal plan...';
+                const prompt = `Create a 7-day healthy meal plan for ${cals} calories/day. Keep meals balanced and simple. For each day give Breakfast/Lunch/Dinner and one snack. Keep it concise.`;
+                mealPlanResult.innerHTML = await callGemini(prompt);
+            });
+
+            const askBtn = document.getElementById('askBtn');
+            const userMessageInput = document.getElementById('userMessage');
+            const chatBox = document.getElementById('chatBox');
+            let chatHistory = JSON.parse(localStorage.getItem('pt_chat') || '[]');
+
+            function appendMessage(text, sender, isThinking = false) {
+                const msgDiv = document.createElement('div');
+                const alignment = sender === 'user' ? 'text-right' : 'text-left';
+                const bgColor = sender === 'user' ? 'bg-accent text-white' : 'bg-gray-200 dark:bg-gray-600';
+                msgDiv.className = `mb-2 ${alignment} ${isThinking ? 'thinking' : ''}`;
+                msgDiv.innerHTML = `<span class="inline-block p-2 rounded-lg ${bgColor}">${text}</span>`;
+                chatBox.appendChild(msgDiv);
+                chatBox.scrollTop = chatBox.scrollHeight;
+            }
+
+            async function askCoach() {
+                const userMsg = userMessageInput.value.trim(); if (!userMsg) return;
+                appendMessage(userMsg, 'user'); userMessageInput.value = '';
+                appendMessage('Coach is thinking...', 'bot', true);
+                const prompt = `You are a helpful and encouraging AI Fitness Coach. A user asks: "${userMsg}". Provide a concise, safe, and motivating answer. Here is the recent chat history for context: ${JSON.stringify(chatHistory.slice(-4))}`;
+                const reply = await callGemini(prompt);
+                const thinkingMsg = chatBox.querySelector('.thinking');
+                if(thinkingMsg) { thinkingMsg.innerHTML = `<span class="inline-block p-2 rounded-lg bg-gray-200 dark:bg-gray-600">${reply}</span>`; thinkingMsg.classList.remove('thinking'); }
+                else { appendMessage(reply, 'bot'); }
+                chatHistory.push({user: userMsg, bot: reply});
+                localStorage.setItem('pt_chat', JSON.stringify(chatHistory));
+            }
+            askBtn.addEventListener('click', askCoach);
+            userMessageInput.addEventListener('keydown', e => { if (e.key === 'Enter') askCoach(); });
+            appendMessage('Hello! Ask me any fitness question.', 'bot');
+
+            const challengeBtn = document.getElementById('challengeBtn');
+            const challengeText = document.getElementById('challengeText');
+            challengeBtn.addEventListener('click', async () => {
+                challengeText.innerHTML = 'Generating your next challenge...';
+                const prompt = 'You are a motivating fitness coach. Create a fun, single-sentence fitness or nutrition challenge for a user for the next week. Make it achievable and encouraging. Start with an emoji.';
+                const challenge = await callGemini(prompt);
+                challengeText.innerHTML = challenge;
+            });
+
+            const progressValue = document.getElementById('progressValue');
+            const randomKg = (Math.random() * (2.8 - 1.5) + 1.5).toFixed(1);
+            progressValue.innerText = `${randomKg} kg`;
+
+            renderHistory(); renderBadges(); renderChart();
+        });
+    </script>
+</body>
+</html>
+
